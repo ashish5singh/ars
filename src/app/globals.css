@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-fredoka), "Fredoka", "Trebuchet MS", sans-serif;
+  --color-space: #07111f;
+  --color-gold: #ffc857;
+  --color-coral: #ff6b6b;
+  --color-mint: #3ddc97;
+  --color-ink: #f4f7ff;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: #07111f;
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+.starfield,
+.starfield::after {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 8% 16%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 22% 72%, #fff, transparent),
+    radial-gradient(2px 2px at 38% 28%, #ffe7a3, transparent),
+    radial-gradient(1.5px 1.5px at 54% 84%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 68% 18%, #d7e7ff, transparent),
+    radial-gradient(2px 2px at 82% 62%, #fff, transparent),
+    radial-gradient(1px 1px at 14% 48%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 92% 34%, #fff, transparent);
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+
+.starfield::after {
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 86%, #fff, transparent),
+    radial-gradient(2px 2px at 46% 12%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 76% 78%, #ffe7a3, transparent),
+    radial-gradient(1px 1px at 30% 40%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 60% 50%, #fff, transparent);
+  animation-delay: -1.6s;
+  content: "";
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (max-height: 820px) {
+  .tug-play {
+    gap: 0.4rem;
+  }
+
+  .tug-scene {
+    min-height: 7.25rem;
+  }
+
+  .tug-scene svg {
+    height: 4.6rem;
+    width: auto;
+  }
+
+  .tug-equation {
+    font-size: clamp(2.5rem, 8vh, 4rem) !important;
+  }
+
+  .tug-feedback {
+    min-height: 0;
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
