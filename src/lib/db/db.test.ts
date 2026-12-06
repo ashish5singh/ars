@@ -124,6 +124,33 @@ describe("progress", () => {
     ]);
   });
 
+  it("keeps one player's unlocked level off another player", () => {
+    const db = tempDb();
+    const ada = findOrCreatePlayer(db, "Ada", "fox").player;
+    const ars = findOrCreatePlayer(db, "ARS", "owl").player;
+
+    recordLevelResult(db, {
+      playerId: ada.id,
+      gameSlug: "tug-of-war",
+      level: 1,
+      won: true,
+      correct: 10,
+      wrong: 0,
+      timeouts: 0,
+    });
+
+    expect(getProgress(db, ada.id, "tug-of-war")).toMatchObject({
+      currentLevel: 2,
+      highestLevel: 2,
+    });
+    expect(getProgress(db, ars.id, "tug-of-war")).toMatchObject({
+      currentLevel: 1,
+      highestLevel: 1,
+    });
+    expect(bestStarsByLevel(db, ars.id, "tug-of-war")).toEqual({});
+    expect(bestStarsByLevel(db, ada.id, "tug-of-war")).toEqual({ "1": 3 });
+  });
+
   it("refuses a locked level", () => {
     const db = tempDb();
     const { player } = findOrCreatePlayer(db, "Nova", "cat");

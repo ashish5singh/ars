@@ -9,6 +9,7 @@ import { PlayerBadge } from "@/components/PlayerBadge";
 import { useSound } from "@/components/SoundProvider";
 import { SoundToggle } from "@/components/SoundToggle";
 import type { GameFlags } from "@/lib/flags";
+import { playPath } from "@/lib/paths";
 import type { GameProgress } from "@/lib/db/progress";
 import { Keypad } from "@/games/tug-of-war/Keypad";
 import { LevelMap } from "@/games/tug-of-war/LevelMap";
@@ -27,7 +28,7 @@ import { Scene } from "@/games/tug-of-war/Scene";
 import { TimerBar } from "@/games/tug-of-war/TimerBar";
 
 type Props = {
-  player: { username: string; avatar: string };
+  player: { id: number; username: string; avatar: string };
   progress: GameProgress;
   bestStars: Record<string, number>;
   flags: GameFlags;
@@ -150,6 +151,7 @@ export function TugOfWarGame({
     savedAttempt.current = attempt;
     const won = state.phase === "won";
     void saveLevelResult({
+      playerId: player.id,
       level: state.level,
       won,
       correct: state.correct,
@@ -158,6 +160,7 @@ export function TugOfWarGame({
     }).then((result) => {
       if (attemptRef.current !== attempt) return;
       if (!result.ok) {
+        if (result.stale) return;
         setSaveError(result.error);
         return;
       }
@@ -173,6 +176,7 @@ export function TugOfWarGame({
     state.timeouts,
     state.stars,
     saveAttempt,
+    player.id,
   ]);
 
   useEffect(() => {
@@ -204,7 +208,7 @@ export function TugOfWarGame({
         <PlayerBadge username={player.username} avatar={player.avatar} />
         <div className="flex items-center gap-1.5">
           <Link
-            href="/play"
+            href={playPath(player.id)}
             className="inline-flex min-h-12 items-center rounded-full bg-white/10 px-3 text-base font-bold ring-1 ring-white/15 sm:min-h-14 sm:px-4 sm:text-lg"
           >
             Games

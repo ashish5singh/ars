@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { isAvatarId } from "@/lib/avatars";
 import { getDb } from "@/lib/db";
 import { findOrCreatePlayer, getPlayer, parseUsername, touchPlayer } from "@/lib/db/players";
+import { playPath } from "@/lib/paths";
 import { clearPlayerId, setPlayerId } from "@/lib/session";
 
 export async function createPlayer(
@@ -17,7 +18,7 @@ export async function createPlayer(
   const { player } = findOrCreatePlayer(getDb(), parsed.name, avatar);
   touchPlayer(getDb(), player.id);
   await setPlayerId(player.id);
-  redirect("/play");
+  redirect(playPath(player.id));
 }
 
 export async function choosePlayer(formData: FormData) {
@@ -27,7 +28,7 @@ export async function choosePlayer(formData: FormData) {
   if (!player) redirect("/");
   touchPlayer(getDb(), id);
   await setPlayerId(id);
-  redirect("/play");
+  redirect(playPath(id));
 }
 
 export async function switchPlayer() {

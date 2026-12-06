@@ -36,6 +36,6 @@ The SQLite file is `data/ars.db`. It is created the first time a page needs it. 
 
 ## Add a game
 
-1. Add a card in `src/games/registry.ts` with a `slug`, `title`, `blurb`, `color`, and `href`.
-2. Build the game under `src/games/<slug>/` and a route at `src/app/games/<slug>/page.tsx`.
+1. Add a card in `src/games/registry.ts` with a `slug`, `title`, `blurb`, and `color`.
+2. Build the game under `src/games/<slug>/` and a route at `src/app/play/[playerId]/<slug>/page.tsx`. The player id in the address keeps one child's progress off another child's screen.
 3. Read and save progress with that same `game_slug` through `src/lib/db/progress.ts`.
