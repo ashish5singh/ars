@@ -3,7 +3,6 @@ export type GameInfo = {
   title: string;
   blurb: string;
   color: string;
-  href: string;
 };
 
 export const TUG_OF_WAR_SLUG = "tug-of-war";
@@ -14,6 +13,5 @@ export const games: GameInfo[] = [
     title: "Robot Tug of War",
     blurb: "Answer math. Pull the rope. Beat the space robots.",
     color: "#7c5cff",
-    href: "/games/tug-of-war",
   },
 ];
