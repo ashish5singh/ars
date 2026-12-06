@@ -1,11 +1,12 @@
 import type Database from "better-sqlite3";
-import { starsFor } from "@/games/tug-of-war/logic";
+import { starsFor } from "@/lib/stars";
 
 export type GameProgress = {
   playerId: number;
   gameSlug: string;
   currentLevel: number;
   highestLevel: number;
+  coins: number;
   updatedAt: string;
 };
 
@@ -24,6 +25,7 @@ type ProgressRow = {
   game_slug: string;
   current_level: number;
   highest_level: number;
+  coins: number;
   updated_at: string;
 };
 
@@ -33,6 +35,7 @@ function mapProgress(row: ProgressRow): GameProgress {
     gameSlug: row.game_slug,
     currentLevel: row.current_level,
     highestLevel: row.highest_level,
+    coins: row.coins,
     updatedAt: row.updated_at,
   };
 }
@@ -44,7 +47,7 @@ export function getProgress(
 ): GameProgress {
   const row = db
     .prepare(
-      `SELECT player_id, game_slug, current_level, highest_level, updated_at
+      `SELECT player_id, game_slug, current_level, highest_level, coins, updated_at
        FROM game_progress
        WHERE player_id = ? AND game_slug = ?`,
     )
@@ -55,6 +58,7 @@ export function getProgress(
       gameSlug,
       currentLevel: 1,
       highestLevel: 1,
+      coins: 0,
       updatedAt: "",
     };
   }

@@ -1,4 +1,12 @@
-export function TimerBar({ fuel, seconds }: { fuel: number; seconds: number }) {
+export function TimerBar({
+  fuel,
+  seconds,
+  icon = "🚀",
+}: {
+  fuel: number;
+  seconds: number;
+  icon?: string;
+}) {
   const left = Math.max(0, Math.ceil(fuel * seconds));
   const width = Math.max(0, Math.min(100, fuel * 100));
   return (
@@ -13,7 +21,7 @@ export function TimerBar({ fuel, seconds }: { fuel: number; seconds: number }) {
         style={{ width: `${width}%` }}
       >
         <span className="absolute top-1/2 -right-1 -translate-y-1/2 text-xl" aria-hidden>
-          🚀
+          {icon}
         </span>
       </div>
     </div>

@@ -1,16 +1,18 @@
+import type { Question } from "@/lib/math/questions";
+import { starsFor } from "@/lib/stars";
+
+export {
+  bandStart,
+  generateQuestion,
+  levelMax,
+  mulberry32,
+  sameQuestion,
+} from "@/lib/math/questions";
+export type { Op, Question, Rng } from "@/lib/math/questions";
+export { starsFor } from "@/lib/stars";
+
 export const WIN_SCORE = 10;
 export const LOSE_SCORE = -5;
-
-export type Op = "+" | "-";
-
-export type Question = {
-  a: number;
-  b: number;
-  op: Op;
-  answer: number;
-};
-
-export type Rng = () => number;
 
 export type Phase = "intro" | "asking" | "feedback" | "won" | "lost";
 
@@ -18,6 +20,7 @@ export type Feedback = {
   kind: "correct" | "wrong" | "timeout";
   shown: string;
   praise?: string;
+  said?: string;
 };
 
 export type GameState = {
@@ -31,6 +34,7 @@ export type GameState = {
   timeouts: number;
   feedback: Feedback | null;
   stars: number;
+  pendingEnd: "lost" | null;
 };
 
 export type GameAction =
@@ -49,99 +53,6 @@ export const PRAISE = [
   "Cosmic math!",
   "Nice yank!",
 ];
-
-export function levelMax(level: number): number {
-  return 10 * level - 1;
-}
-
-export function bandStart(level: number): number {
-  return 10 * (level - 1);
-}
-
-export function mulberry32(seed: number): Rng {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function sameQuestion(a: Question | null, b: Question | null): boolean {
-  if (!a || !b) return false;
-  return a.a === b.a && a.b === b.b && a.op === b.op;
-}
-
-function randInt(rng: Rng, min: number, max: number): number {
-  return min + Math.floor(rng() * (max - min + 1));
-}
-
-function rollQuestion(level: number, rng: Rng): Question {
-  const max = levelMax(level);
-  const op: Op = rng() < 0.5 ? "+" : "-";
-  const useBand = level >= 2 && rng() < 0.7;
-  const low = bandStart(level);
-  let a: number;
-  let b: number;
-
-  if (op === "+") {
-    if (useBand) {
-      if (rng() < 0.5) {
-        a = randInt(rng, low, max);
-        b = randInt(rng, 0, max);
-      } else {
-        a = randInt(rng, 0, max);
-        b = randInt(rng, low, max);
-      }
-    } else {
-      a = randInt(rng, 0, max);
-      b = randInt(rng, 0, max);
-    }
-  } else if (useBand) {
-    if (rng() < 0.5) {
-      a = randInt(rng, low, max);
-      b = randInt(rng, 0, a);
-    } else {
-      b = randInt(rng, low, max);
-      a = randInt(rng, b, max);
-    }
-  } else {
-    a = randInt(rng, 0, max);
-    b = randInt(rng, 0, a);
-  }
-
-  return {
-    a,
-    b,
-    op,
-    answer: op === "+" ? a + b : a - b,
-  };
-}
-
-export function generateQuestion(
-  level: number,
-  rng: Rng,
-  prev: Question | null,
-): Question {
-  let question = rollQuestion(level, rng);
-  for (let attempt = 0; attempt < 24 && sameQuestion(question, prev); attempt++) {
-    question = rollQuestion(level, rng);
-  }
-  if (sameQuestion(question, prev)) {
-    const max = levelMax(level);
-    const a = question.a >= max ? 0 : question.a + 1;
-    return { a, b: 0, op: "+", answer: a };
-  }
-  return question;
-}
-
-export function starsFor(wrong: number, timeouts: number): number {
-  const misses = wrong + timeouts;
-  if (misses <= 1) return 3;
-  if (misses <= 3) return 2;
-  return 1;
-}
 
 export function scoreLabel(score: number): string {
   if (score >= WIN_SCORE) return "You win!";
@@ -165,6 +76,7 @@ export function initialState(level: number): GameState {
     timeouts: 0,
     feedback: null,
     stars: 0,
+    pendingEnd: null,
   };
 }
 
@@ -189,6 +101,7 @@ function finish(
       kind === "correct"
         ? PRAISE[(question.a + question.b + question.answer) % PRAISE.length]
         : undefined,
+    said: state.typed,
   };
   const next: GameState = {
     ...state,
@@ -198,12 +111,13 @@ function finish(
     timeouts,
     feedback,
     typed: kind === "correct" ? state.typed : String(question.answer),
+    pendingEnd: null,
   };
   if (score >= WIN_SCORE) {
     return { ...next, phase: "won", stars: starsFor(wrong, timeouts) };
   }
   if (score <= LOSE_SCORE) {
-    return { ...next, phase: "lost", stars: 0 };
+    return { ...next, phase: "feedback", stars: 0, pendingEnd: "lost" };
   }
   return { ...next, phase: "feedback", stars: 0 };
 }
@@ -218,6 +132,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         question: action.question,
         typed: "",
         feedback: null,
+        pendingEnd: null,
       };
     }
     case "digit": {
@@ -259,12 +174,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case "continue": {
       if (state.phase !== "feedback") return state;
+      if (state.pendingEnd === "lost") {
+        return { ...state, phase: "lost", stars: 0 };
+      }
       return {
         ...state,
         phase: "asking",
         question: action.question,
         typed: "",
         feedback: null,
+        pendingEnd: null,
       };
     }
     default:

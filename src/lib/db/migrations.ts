@@ -34,6 +34,19 @@ const MIGRATIONS = [
     FOREIGN KEY (player_id) REFERENCES players(id)
   );
   `,
+  `
+  ALTER TABLE game_progress ADD COLUMN coins INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE player_items (
+    player_id INTEGER NOT NULL,
+    game_slug TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    equipped INTEGER NOT NULL DEFAULT 0,
+    acquired_at TEXT NOT NULL,
+    PRIMARY KEY (player_id, game_slug, item_id),
+    FOREIGN KEY (player_id) REFERENCES players(id)
+  );
+  `,
 ];
 
 function userVersion(db: Database.Database): number {

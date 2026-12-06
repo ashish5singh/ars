@@ -1,4 +1,13 @@
-export type SoundKind = "correct" | "wrong" | "tug" | "win" | "lose";
+export type SoundKind =
+  | "correct"
+  | "wrong"
+  | "tug"
+  | "win"
+  | "lose"
+  | "flip"
+  | "coin"
+  | "chest"
+  | "fizz";
 
 let audio: AudioContext | null = null;
 
@@ -48,6 +57,17 @@ export function playSound(kind: SoundKind, muted: boolean) {
     tone(ctx, 196, now, 0.18, "triangle", 0.04);
   } else if (kind === "tug") {
     tone(ctx, 98, now, 0.09, "square", 0.03);
+  } else if (kind === "flip") {
+    tone(ctx, 440, now, 0.06, "square", 0.03);
+  } else if (kind === "coin") {
+    tone(ctx, 880, now, 0.08, "sine", 0.06);
+    tone(ctx, 1174, now + 0.07, 0.1, "sine", 0.05);
+  } else if (kind === "chest") {
+    tone(ctx, 523, now, 0.1, "triangle", 0.06);
+    tone(ctx, 659, now + 0.08, 0.14, "triangle", 0.06);
+  } else if (kind === "fizz") {
+    tone(ctx, 320, now, 0.16, "sawtooth", 0.03);
+    tone(ctx, 180, now + 0.08, 0.16, "triangle", 0.03);
   } else if (kind === "win") {
     tone(ctx, 523, now, 0.12, "sine", 0.07);
     tone(ctx, 659, now + 0.1, 0.12, "sine", 0.07);

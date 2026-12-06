@@ -2,10 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type Database from "better-sqlite3";
+import Database from "better-sqlite3";
 import { openDatabase } from "./index";
 import { findOrCreatePlayer, getPlayer, listPlayers, parseUsername } from "./players";
 import { bestStarsByLevel, getProgress, recordLevelResult } from "./progress";
+import { maxCoinsForLevel } from "@/games/math-mines/gear";
+import { buyItem, getWarrior, recordMinesLevel, unequipItem, wearItem } from "./warrior";
 
 const opened: { db: Database.Database; file: string }[] = [];
 
@@ -165,5 +167,156 @@ describe("progress", () => {
         timeouts: 0,
       }),
     ).toThrow(/locked/i);
+  });
+});
+
+const V1 = `
+CREATE TABLE players (
+  id INTEGER PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  avatar TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_played_at TEXT NOT NULL
+);
+CREATE TABLE game_progress (
+  player_id INTEGER NOT NULL,
+  game_slug TEXT NOT NULL,
+  current_level INTEGER NOT NULL,
+  highest_level INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (player_id, game_slug),
+  FOREIGN KEY (player_id) REFERENCES players(id)
+);
+CREATE TABLE level_results (
+  id INTEGER PRIMARY KEY,
+  player_id INTEGER NOT NULL,
+  game_slug TEXT NOT NULL,
+  level INTEGER NOT NULL,
+  won INTEGER NOT NULL,
+  correct INTEGER NOT NULL,
+  wrong INTEGER NOT NULL,
+  timeouts INTEGER NOT NULL,
+  stars INTEGER NOT NULL,
+  played_at TEXT NOT NULL,
+  FOREIGN KEY (player_id) REFERENCES players(id)
+);
+`;
+
+describe("warrior", () => {
+  it("upgrades a v1 database and keeps the player", () => {
+    const file = path.join(os.tmpdir(), `ars-v1-${process.pid}-${Math.random().toString(16).slice(2)}.db`);
+    const legacy = new Database(file);
+    legacy.exec(V1);
+    legacy.pragma("user_version = 1");
+    legacy
+      .prepare(
+        `INSERT INTO players (username, avatar, created_at, last_played_at)
+         VALUES ('Ada', 'fox', 't', 't')`,
+      )
+      .run();
+    legacy.close();
+    const db = openDatabase(file);
+    opened.push({ db, file });
+    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    expect(listPlayers(db)[0]?.username).toBe("Ada");
+    expect(getProgress(db, 1, "math-mines").coins).toBe(0);
+  });
+
+  it("keeps loot after a loss, clamps a wild haul, and hides it from the other player", () => {
+    const db = tempDb();
+    const ada = findOrCreatePlayer(db, "Ada", "fox").player;
+    const ars = findOrCreatePlayer(db, "ARS", "owl").player;
+    const lost = recordMinesLevel(db, {
+      playerId: ada.id,
+      gameSlug: "math-mines",
+      level: 1,
+      outcome: "lost",
+      correct: 1,
+      wrong: 3,
+      timeouts: 0,
+      coins: 20,
+      items: ["boots-1"],
+    });
+    expect(lost.coins).toBe(20);
+    expect(lost.items).toEqual([{ itemId: "boots-1", equipped: true }]);
+    expect(getProgress(db, ada.id, "math-mines")).toMatchObject({
+      currentLevel: 1,
+      highestLevel: 1,
+      coins: 20,
+    });
+
+    expect(() =>
+      recordMinesLevel(db, {
+        playerId: ada.id,
+        gameSlug: "math-mines",
+        level: 1,
+        outcome: "lost",
+        correct: 0,
+        wrong: 1,
+        timeouts: 0,
+        coins: 20,
+        items: ["boots-1", "helmet-1"],
+      }),
+    ).toThrow(/too much gear/i);
+
+    const won = recordMinesLevel(db, {
+      playerId: ada.id,
+      gameSlug: "math-mines",
+      level: 1,
+      outcome: "won",
+      correct: 6,
+      wrong: 0,
+      timeouts: 0,
+      coins: 99999,
+      items: ["helmet-1"],
+    });
+    expect(won.coins).toBe(20 + maxCoinsForLevel(1));
+    expect(getProgress(db, ada.id, "math-mines").highestLevel).toBe(2);
+    expect(getWarrior(db, ars.id, "math-mines")).toEqual({ coins: 0, items: [] });
+  });
+
+  it("buys gear the warrior can afford and wears a different piece in the slot", () => {
+    const db = tempDb();
+    const { player } = findOrCreatePlayer(db, "Ada", "fox");
+    recordMinesLevel(db, {
+      playerId: player.id,
+      gameSlug: "math-mines",
+      level: 1,
+      outcome: "won",
+      correct: 6,
+      wrong: 0,
+      timeouts: 0,
+      coins: 15,
+      items: ["boots-1"],
+    });
+    expect(() => buyItem(db, player.id, "math-mines", "sword-3")).toThrow(/locked/i);
+    expect(() => buyItem(db, player.id, "math-mines", "costume-1")).not.toThrow();
+    expect(() => buyItem(db, player.id, "math-mines", "costume-1")).toThrow(/owned/i);
+    const broke = getWarrior(db, player.id, "math-mines");
+    expect(broke.coins).toBe(15 - 12);
+    expect(() => buyItem(db, player.id, "math-mines", "armour-1")).toThrow(/enough coins/i);
+
+    recordMinesLevel(db, {
+      playerId: player.id,
+      gameSlug: "math-mines",
+      level: 2,
+      outcome: "won",
+      correct: 7,
+      wrong: 0,
+      timeouts: 0,
+      coins: 40,
+      items: ["boots-2"],
+    });
+    const bronze = wearItem(db, player.id, "math-mines", "boots-1");
+    expect(bronze.items.find((item) => item.itemId === "boots-1")?.equipped).toBe(true);
+    expect(bronze.items.find((item) => item.itemId === "boots-2")?.equipped).toBe(false);
+    const wooden = wearItem(db, player.id, "math-mines", "boots-2");
+    expect(wooden.items.find((item) => item.itemId === "boots-2")?.equipped).toBe(true);
+    expect(wooden.items.find((item) => item.itemId === "boots-1")?.equipped).toBe(false);
+    const bare = unequipItem(db, player.id, "math-mines", "boots-2");
+    expect(bare.items.filter((item) => item.itemId.startsWith("boots-")).every((item) => !item.equipped)).toBe(
+      true,
+    );
+    expect(() => unequipItem(db, player.id, "math-mines", "helmet-8")).toThrow(/not owned/i);
   });
 });

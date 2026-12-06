@@ -200,6 +200,33 @@ describe("reducer", () => {
     expect(fourMiss.stars).toBe(1);
   });
 
+  it("waits on a miss and only loses after continue", () => {
+    const question = { a: 1, b: 1, op: "+" as const, answer: 2 };
+    let state = gameReducer(initialState(1), { type: "start", question });
+    state = gameReducer(state, { type: "digit", digit: "0" });
+    state = gameReducer(state, { type: "submit" });
+    expect(state.phase).toBe("feedback");
+    expect(state.pendingEnd).toBeNull();
+    expect(gameReducer(state, { type: "timeout" }).score).toBe(state.score);
+
+    let dying = initialState(1);
+    dying = gameReducer(dying, { type: "start", question });
+    for (let miss = 0; miss < 5; miss++) {
+      dying = gameReducer(dying, { type: "digit", digit: "0" });
+      dying = gameReducer(dying, { type: "submit" });
+      expect(dying.phase).toBe("feedback");
+      if (miss < 4) {
+        dying = gameReducer(dying, { type: "continue", question });
+        expect(dying.phase).toBe("asking");
+      }
+    }
+    expect(dying.pendingEnd).toBe("lost");
+    expect(dying.phase).toBe("feedback");
+    dying = gameReducer(dying, { type: "continue", question });
+    expect(dying.phase).toBe("lost");
+    expect(dying.score).toBe(LOSE_SCORE);
+  });
+
   it("shows the true equation after a miss and ignores empty submits", () => {
     const rng = mulberry32(3);
     const question = generateQuestion(1, rng, null);

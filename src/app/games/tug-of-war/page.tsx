@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { TUG_OF_WAR_SLUG } from "@/games/registry";
 import { PageFallback } from "@/components/PageFallback";
@@ -13,7 +13,8 @@ export default function TugRedirectPage() {
   );
 }
 
-async function SendToPlayer() {
+async function SendToPlayer(): Promise<ReactNode> {
   const player = await requirePlayer();
   redirect(gamePath(player.id, TUG_OF_WAR_SLUG));
+  return null;
 }

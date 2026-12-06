@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { PageFallback } from "@/components/PageFallback";
 import { requirePlayer } from "@/lib/current-player";
@@ -12,7 +12,8 @@ export default function PlayRedirectPage() {
   );
 }
 
-async function SendToPlayer() {
+async function SendToPlayer(): Promise<ReactNode> {
   const player = await requirePlayer();
   redirect(playPath(player.id));
+  return null;
 }
