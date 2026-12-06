@@ -25,11 +25,17 @@ function StarRow({ filled, goldCard }: { filled: number; goldCard: boolean }) {
 }
 
 export function LevelMap({
+  title,
+  blurb,
+  subtitle,
   currentLevel,
   highestLevel,
   bestStars,
   onPlay,
 }: {
+  title: string;
+  blurb: string;
+  subtitle: (level: number) => string;
   currentLevel: number;
   highestLevel: number;
   bestStars: Record<string, number>;
@@ -40,10 +46,8 @@ export function LevelMap({
   return (
     <section data-testid="level-map" data-current={currentLevel} className="flex flex-col gap-5">
       <div>
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Robot Tug of War</h1>
-        <p className="mt-2 max-w-xl text-xl text-white/80">
-          Reach +10 to win the rope. Hit −5 and the robots take this one.
-        </p>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
+        <p className="mt-2 max-w-xl text-xl text-white/80">{blurb}</p>
       </div>
       <BigButton onClick={() => onPlay(currentLevel)} className="w-full sm:w-fit">
         Play level {currentLevel}
@@ -71,7 +75,7 @@ export function LevelMap({
                 </span>
                 <span>
                   <span className="block text-2xl font-bold">Level {level}</span>
-                  <span className="text-base font-semibold">Robot Mk-{level}</span>
+                  <span className="text-base font-semibold">{subtitle(level)}</span>
                 </span>
                 {unlocked ? (
                   <StarRow filled={stars} goldCard={current} />

@@ -1,16 +1,19 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import type { Feedback, Question } from "@/games/tug-of-war/logic";
+import type { Feedback } from "@/games/tug-of-war/logic";
+import type { Question } from "@/lib/math/questions";
 
-export function QuestionCard({
+export function EquationCard({
   question,
   typed,
   feedback,
+  timeoutLabel = "Robots tugged!",
 }: {
   question: Question;
   typed: string;
   feedback: Feedback | null;
+  timeoutLabel?: string;
 }) {
   const reduced = useReducedMotion();
   const symbol = question.op === "-" ? "−" : "+";
@@ -48,7 +51,7 @@ export function QuestionCard({
         ) : null}
         {feedback && feedback.kind !== "correct" ? (
           <p className="text-2xl font-bold text-[#ffd2d2] sm:text-3xl">
-            {feedback.kind === "timeout" ? "Robots tugged! " : ""}
+            {feedback.kind === "timeout" ? `${timeoutLabel} ` : ""}
             {shown}
           </p>
         ) : null}

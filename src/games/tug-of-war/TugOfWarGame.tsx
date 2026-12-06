@@ -5,14 +5,18 @@ import Link from "next/link";
 import { switchPlayer } from "@/app/actions";
 import { saveLevelResult } from "@/app/games/tug-of-war/actions";
 import { BigButton } from "@/components/BigButton";
+import { EquationCard } from "@/components/EquationCard";
+import { Keypad } from "@/components/Keypad";
+import { LevelMap } from "@/components/LevelMap";
 import { PlayerBadge } from "@/components/PlayerBadge";
+import { ResultOverlay } from "@/components/ResultOverlay";
+import { SolutionExplainer } from "@/components/SolutionExplainer";
+import { TimerBar } from "@/components/TimerBar";
 import { useSound } from "@/components/SoundProvider";
 import { SoundToggle } from "@/components/SoundToggle";
 import type { GameFlags } from "@/lib/flags";
 import { playPath } from "@/lib/paths";
 import type { GameProgress } from "@/lib/db/progress";
-import { Keypad } from "@/games/tug-of-war/Keypad";
-import { LevelMap } from "@/games/tug-of-war/LevelMap";
 import {
   gameReducer,
   generateQuestion,
@@ -22,10 +26,8 @@ import {
   type GameAction,
   type GameState,
 } from "@/games/tug-of-war/logic";
-import { QuestionCard } from "@/games/tug-of-war/QuestionCard";
-import { ResultOverlay } from "@/games/tug-of-war/ResultOverlay";
 import { Scene } from "@/games/tug-of-war/Scene";
-import { TimerBar } from "@/games/tug-of-war/TimerBar";
+import { explain } from "@/lib/math/explain";
 
 type Props = {
   player: { id: number; username: string; avatar: string };
@@ -94,8 +96,20 @@ export function TugOfWarGame({
     });
   }
 
+  const explaining =
+    state.phase === "feedback" && state.feedback != null && state.feedback.kind !== "correct";
+
+  const acknowledge = useCallback(() => {
+    if (!state.question) return;
+    dispatch({
+      type: "continue",
+      question: generateQuestion(state.level, rngRef.current, state.question),
+    });
+    setFuel(1);
+  }, [dispatch, state.level, state.question]);
+
   useEffect(() => {
-    if (state.phase !== "feedback" || !state.question) return;
+    if (state.phase !== "feedback" || state.feedback?.kind !== "correct" || !state.question) return;
     const level = state.level;
     const previous = state.question;
     const timer = window.setTimeout(() => {
@@ -106,7 +120,7 @@ export function TugOfWarGame({
       });
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.question, state.level, dispatch]);
+  }, [state.phase, state.feedback?.kind, state.question, state.level, dispatch]);
 
   useEffect(() => {
     if (!flags.tugTimer || state.phase !== "asking") return;
@@ -180,7 +194,7 @@ export function TugOfWarGame({
   ]);
 
   useEffect(() => {
-    if (view !== "play") return;
+    if (view !== "play" || explaining) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
@@ -195,7 +209,7 @@ export function TugOfWarGame({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, dispatch]);
+  }, [view, dispatch, explaining]);
 
   function retrySave() {
     savedAttempt.current = -1;
@@ -227,6 +241,9 @@ export function TugOfWarGame({
 
       {view === "map" ? (
         <LevelMap
+          title="Robot Tug of War"
+          blurb="Reach +10 to win the rope. Hit −5 and the robots take this one."
+          subtitle={(level) => `Robot Mk-${level}`}
           currentLevel={
             state.phase === "won"
               ? Math.max(progress.currentLevel, state.level + 1)
@@ -285,22 +302,32 @@ export function TugOfWarGame({
             </div>
           ) : (
             <>
-              {state.question ? (
-                <QuestionCard
-                  question={state.question}
-                  typed={state.typed}
-                  feedback={state.feedback}
+              {explaining && state.question ? (
+                <SolutionExplainer
+                  explanation={explain(state.question, state.feedback?.said ?? "")}
+                  onDone={acknowledge}
                 />
-              ) : null}
-              {flags.tugTimer ? (
-                <TimerBar fuel={fuel} seconds={flags.tugTimerSeconds} />
-              ) : null}
-              <Keypad
-                disabled={state.phase !== "asking"}
-                onDigit={(digit) => dispatch({ type: "digit", digit })}
-                onBackspace={() => dispatch({ type: "backspace" })}
-                onSubmit={() => dispatch({ type: "submit" })}
-              />
+              ) : (
+                <>
+                  {state.question ? (
+                    <EquationCard
+                      question={state.question}
+                      typed={state.typed}
+                      feedback={state.feedback}
+                      timeoutLabel="Robots tugged!"
+                    />
+                  ) : null}
+                  {flags.tugTimer && state.phase === "asking" ? (
+                    <TimerBar fuel={fuel} seconds={flags.tugTimerSeconds} icon="🚀" />
+                  ) : null}
+                  <Keypad
+                    disabled={state.phase !== "asking"}
+                    onDigit={(digit) => dispatch({ type: "digit", digit })}
+                    onBackspace={() => dispatch({ type: "backspace" })}
+                    onSubmit={() => dispatch({ type: "submit" })}
+                  />
+                </>
+              )}
             </>
           )}
           {saveError ? (
@@ -319,6 +346,11 @@ export function TugOfWarGame({
           kind={state.phase}
           level={state.level}
           stars={state.stars}
+          winTitle={`Level ${state.level + 1} unlocked!`}
+          winDetail="You pulled the robots over."
+          loseTitle="The robots got this one — try again!"
+          loseDetail="The rope slipped. You can pull it back."
+          loseMark="🤖"
           onNext={() => begin(state.level + 1)}
           onRetry={() => begin(state.level)}
           onMap={() => {

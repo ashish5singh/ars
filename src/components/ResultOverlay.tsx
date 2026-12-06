@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { BigButton } from "@/components/BigButton";
 
@@ -8,16 +8,28 @@ export function ResultOverlay({
   kind,
   level,
   stars,
+  winTitle,
+  winDetail,
+  loseTitle,
+  loseDetail,
+  loseMark,
   onNext,
   onRetry,
   onMap,
+  extra,
 }: {
   kind: "won" | "lost";
   level: number;
   stars: number;
+  winTitle: string;
+  winDetail: string;
+  loseTitle: string;
+  loseDetail: string;
+  loseMark: string;
   onNext: () => void;
   onRetry: () => void;
   onMap: () => void;
+  extra?: ReactNode;
 }) {
   const reduced = useReducedMotion();
 
@@ -63,11 +75,12 @@ export function ResultOverlay({
               ))}
             </div>
             <h2 id="result-title" className="mt-3 text-4xl font-bold">
-              Level {level + 1} unlocked!
+              {winTitle}
             </h2>
-            <p className="mt-2 text-xl text-white/85">You pulled the robots over.</p>
+            <p className="mt-2 text-xl text-white/85">{winDetail}</p>
             <div className="mt-6 flex flex-col gap-3">
               <BigButton onClick={onNext}>Next level</BigButton>
+              {extra}
               <BigButton tone="ghost" onClick={onMap}>
                 All levels
               </BigButton>
@@ -76,14 +89,15 @@ export function ResultOverlay({
         ) : (
           <>
             <p className="text-5xl" aria-hidden>
-              🤖
+              {loseMark}
             </p>
             <h2 id="result-title" className="mt-2 text-4xl font-bold">
-              The robots got this one — try again!
+              {loseTitle}
             </h2>
-            <p className="mt-3 text-xl text-white/85">The rope slipped. You can pull it back.</p>
+            <p className="mt-3 text-xl text-white/85">{loseDetail}</p>
             <div className="mt-6 flex flex-col gap-3">
               <BigButton onClick={onRetry}>Try again</BigButton>
+              {extra}
               <BigButton tone="ghost" onClick={onMap}>
                 All levels
               </BigButton>

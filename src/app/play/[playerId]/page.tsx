@@ -4,7 +4,7 @@ import { switchPlayer } from "@/app/actions";
 import { PageFallback } from "@/components/PageFallback";
 import { PlayerBadge } from "@/components/PlayerBadge";
 import { SoundToggle } from "@/components/SoundToggle";
-import { games } from "@/games/registry";
+import { MATH_MINES_SLUG, games } from "@/games/registry";
 import { requireRoutePlayer } from "@/lib/current-player";
 import { getDb } from "@/lib/db";
 import { getProgress } from "@/lib/db/progress";
@@ -32,6 +32,7 @@ async function PlayHub({ params }: { params: Promise<{ playerId: string }> }) {
       ...game,
       currentLevel: progress.currentLevel,
       highestLevel: progress.highestLevel,
+      coins: progress.coins,
     };
   });
 
@@ -68,6 +69,7 @@ async function PlayHub({ params }: { params: Promise<{ playerId: string }> }) {
               <span className="mt-4 text-lg font-bold text-[#ffc857]">
                 Resume level {game.currentLevel}
                 {game.highestLevel > 1 ? ` · unlocked through ${game.highestLevel}` : ""}
+                {game.slug === MATH_MINES_SLUG ? ` · 🪙 ${game.coins}` : ""}
               </span>
             </Link>
           </li>
